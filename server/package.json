@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "seed": "node src/seed.js",
     "test": "jest --forceExit",
     "test:integration": "cross-env RUN_INTEGRATION_TESTS=1 jest --forceExit src/__tests__/api.integration.test.js"
   },

@@ -13,7 +13,10 @@ Monorepo: **Express + MongoDB** API (`server/`) and **Vite + React + Tailwind** 
 
 Copy [server/.env.example](server/.env.example) to `server/.env` and set:
 
-- `MONGODB_URI` — connection string (e.g. `mongodb://127.0.0.1:27017/rrcloud-accounting`)
+- `MONGODB_URI` — connection string. For a local MongoDB with `root` / `changeme` on the `admin` auth DB, use  
+  `mongodb://root:changeme@localhost:27017/rrcloud-accounting?authSource=admin`  
+  Shell access with the same credentials:  
+  `mongosh "mongodb://root:changeme@localhost:27017/rrcloud-accounting?authSource=admin"`
 - `JWT_SECRET` — long random string for signing tokens
 - `PORT` — optional, default `5000`
 - `LOW_STOCK_THRESHOLD` — optional, default `5` (used by dashboard summary)
@@ -53,6 +56,7 @@ Open the URL printed by Vite (usually `http://localhost:5173`). The client proxi
 | `npm run build -w client` | Production build of the SPA |
 | `npm test -w server` | Jest: health check + skipped integration tests by default |
 | `npm run test:integration -w server` | Full API integration tests (needs MongoDB) |
+| `npm run seed:server` | Seed demo user, transactions, and inventory (needs `server/.env` and MongoDB) |
 
 ## Server tests
 

@@ -1,0 +1,35 @@
+---
+description: RRCloud Accounting monorepo — stack, PRD alignment, and coding expectations
+alwaysApply: true
+---
+
+# RRCloud Accounting
+
+## Project
+
+- npm workspaces: `client/` (React 19 + Vite + TypeScript + Tailwind), `server/` (Express + Mongoose + JavaScript).
+- Product scope: accounting (transactions, ledger-style data) and inventory; mobile-first, responsive UI (see `PRD.md`).
+
+## When changing code
+
+- Prefer edits that match existing patterns in the same package; avoid drive-by refactors or unrelated files.
+- For money and inventory, preserve clear types, validation, and consistent API shapes with existing routes and models.
+
+## Client (`client/`)
+
+- Use functional components and hooks; keep routes aligned with `react-router-dom` usage in the app.
+- Style with Tailwind; design for small screens first, then scale up (touch-friendly targets, readable typography).
+
+## Server (`server/`)
+
+- Validate request bodies with **Zod** where the codebase already does; keep error responses consistent with existing handlers.
+- Auth: **JWT** for protected routes; passwords via **bcrypt**; respect role-based access (Admin/User) as implemented.
+- REST shape per PRD: `/api/auth/register`, `/api/auth/login`; `/api/transactions` CRUD; `/api/inventory` CRUD. Prefer these paths unless intentionally extending the API.
+
+## Data model (reference)
+
+- Align new fields with PRD collections: Users (`name`, `email`, `password`, `role`, `createdAt`); Transactions (`date`, `description`, `amount`, `type`, `category`, `userId`); Inventory (`itemName`, `quantity`, `price`, `supplier`, `updatedAt`).
+
+## Tests
+
+- Server tests live under `server/**/__tests__/`; use Jest. Add or update tests when behavior changes in a testable way.

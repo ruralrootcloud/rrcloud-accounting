@@ -31,10 +31,11 @@ The native app does **not** use the Vite proxy. Copy [mobile/.env.example](mobil
 
 | Where you run the app | Typical `EXPO_PUBLIC_API_URL` |
 |------------------------|--------------------------------|
-| Android emulator | `http://10.0.2.2:5021` (emulator loopback to your machine; API must listen on all interfaces or localhost) |
-| Physical Android device on same Wi‑Fi | `http://<your-computer-LAN-IP>:5021` (firewall must allow inbound on the API port) |
+| Production backend | `https://backend-accounting.ruralrootcloud.com` (no trailing slash) |
+| Local dev — Android emulator | `http://10.0.2.2:5021` (emulator loopback to your machine; API must listen on all interfaces or localhost) |
+| Local dev — physical device on same Wi‑Fi | `http://<your-computer-LAN-IP>:5021` (firewall must allow inbound on the API port) |
 
-The API default port in this repo is **5021** (see `server/src/index.js`). Start the server (`npm run dev:server`) before launching the app.
+For local development, the API default port in this repo is **5021** (see `server/src/index.js`). Start the server (`npm run dev:server`) before launching the app when using a local URL.
 
 **Android emulator / `adb`:** Pressing `a` in Expo needs the [Android SDK](https://developer.android.com/studio) (Android Studio is the usual install) and **`adb`** on your `PATH`. After installing, set the SDK root and platform-tools, for example in `~/.bashrc`:
 

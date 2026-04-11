@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 
@@ -21,6 +21,21 @@ function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+function repaymentMatchesQuery(r: RepaymentRow, raw: string): boolean {
+  const q = raw.trim().toLowerCase()
+  if (!q) return true
+  if (r.name.toLowerCase().includes(q)) return true
+  if (r.place.toLowerCase().includes(q)) return true
+  if ((r.remark ?? '').toLowerCase().includes(q)) return true
+  const digits = q.replace(/[^0-9.]/g, '')
+  if (digits) {
+    const amt = String(r.amount)
+    const amtFormatted = fmt(r.amount).replace(/,/g, '')
+    if (amt.includes(digits) || amtFormatted.toLowerCase().includes(digits)) return true
+  }
+  return false
+}
+
 export function Repayments() {
   const [rows, setRows] = useState<RepaymentRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -29,6 +44,7 @@ export function Repayments() {
   const [editAmount, setEditAmount] = useState('')
   const [editRemark, setEditRemark] = useState('')
   const [saving, setSaving] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const load = useCallback(async () => {
     setError(null)
@@ -83,7 +99,12 @@ export function Repayments() {
     }
   }
 
-  const total = rows.reduce((s, r) => s + r.amount, 0)
+  const filteredRows = useMemo(
+    () => rows.filter((r) => repaymentMatchesQuery(r, searchQuery)),
+    [rows, searchQuery]
+  )
+
+  const total = filteredRows.reduce((s, r) => s + r.amount, 0)
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
@@ -166,16 +187,38 @@ export function Repayments() {
         <p className="text-zinc-500">Loading…</p>
       ) : (
         <>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-zinc-600">Search by name, place, remark, or amount</span>
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter repayments…"
+              className="min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2"
+            />
+          </label>
           {rows.length > 0 && (
             <p className="text-sm tabular-nums text-zinc-700">
-              Total in list: <span className="font-medium text-emerald-800">{fmt(total)}</span>
+              {searchQuery.trim() ? (
+                <>
+                  Total (matching): <span className="font-medium text-emerald-800">{fmt(total)}</span>
+                </>
+              ) : (
+                <>
+                  Total in list: <span className="font-medium text-emerald-800">{fmt(total)}</span>
+                </>
+              )}
             </p>
+          )}
+          {searchQuery.trim() && filteredRows.length === 0 && rows.length > 0 && (
+            <p className="text-sm text-zinc-500">No repayments match your search.</p>
           )}
           <ul className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white">
             {rows.length === 0 && (
               <li className="px-4 py-8 text-center text-sm text-zinc-500">No repayments yet.</li>
             )}
-            {rows.map((r) => (
+            {filteredRows.map((r) => (
               <li
                 key={r.id}
                 className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"

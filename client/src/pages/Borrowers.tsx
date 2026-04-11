@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 
@@ -35,6 +35,22 @@ function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+/** Case-insensitive match on name, place, remark, or loan amount (numeric substring). */
+function borrowerMatchesQuery(b: Borrower, raw: string): boolean {
+  const q = raw.trim().toLowerCase()
+  if (!q) return true
+  if (b.name.toLowerCase().includes(q)) return true
+  if (b.place.toLowerCase().includes(q)) return true
+  if ((b.remark ?? '').toLowerCase().includes(q)) return true
+  const digits = q.replace(/[^0-9.]/g, '')
+  if (digits) {
+    const amt = String(b.amount)
+    const amtFormatted = fmt(b.amount).replace(/,/g, '')
+    if (amt.includes(digits) || amtFormatted.toLowerCase().includes(digits)) return true
+  }
+  return false
+}
+
 export function Borrowers() {
   const [list, setList] = useState<Borrower[]>([])
   const [loading, setLoading] = useState(true)
@@ -46,6 +62,17 @@ export function Borrowers() {
   const [repayAmount, setRepayAmount] = useState('')
   const [repayRemark, setRepayRemark] = useState('')
   const [repaySaving, setRepaySaving] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const highlightRowRef = useRef<HTMLLIElement | null>(null)
+  const highlightClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearHighlightTimer = useCallback(() => {
+    if (highlightClearTimerRef.current) {
+      clearTimeout(highlightClearTimerRef.current)
+      highlightClearTimerRef.current = null
+    }
+  }, [])
 
   const load = useCallback(async () => {
     setError(null)
@@ -62,6 +89,20 @@ export function Borrowers() {
   useEffect(() => {
     load()
   }, [load])
+
+  useEffect(() => {
+    return () => clearHighlightTimer()
+  }, [clearHighlightTimer])
+
+  useEffect(() => {
+    if (!highlightedId) return
+    highlightRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [highlightedId, list])
+
+  const filteredList = useMemo(
+    () => list.filter((b) => borrowerMatchesQuery(b, searchQuery)),
+    [list, searchQuery]
+  )
 
   const placeOptions = useMemo(
     () => uniqueSorted(list.map((b) => b.place).filter(Boolean)),
@@ -140,10 +181,18 @@ export function Borrowers() {
           body: JSON.stringify(body),
         })
       } else {
-        await api('/api/borrowers', {
+        const created = await api<Borrower>('/api/borrowers', {
           method: 'POST',
           body: JSON.stringify(body),
         })
+        clearHighlightTimer()
+        setSearchQuery('')
+        const nid = String(created.id)
+        setHighlightedId(nid)
+        highlightClearTimerRef.current = setTimeout(() => {
+          setHighlightedId(null)
+          highlightClearTimerRef.current = null
+        }, 8000)
       }
       cancelEdit()
       await load()
@@ -381,14 +430,36 @@ export function Borrowers() {
       {loading ? (
         <p className="text-zinc-500">Loading…</p>
       ) : (
+        <div className="space-y-2">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-zinc-600">Search by name, place, remark, or amount</span>
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter list…"
+              className="min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2"
+            />
+          </label>
+          {searchQuery.trim() && filteredList.length === 0 && list.length > 0 && (
+            <p className="text-sm text-zinc-500">No entries match your search.</p>
+          )}
         <ul className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           {list.length === 0 && (
             <li className="px-4 py-8 text-center text-sm text-zinc-500">No borrowers yet.</li>
           )}
-          {list.map((b) => (
+          {filteredList.map((b) => {
+            const isNew = highlightedId !== null && String(b.id) === highlightedId
+            return (
             <li
               key={b.id}
-              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              ref={isNew ? highlightRowRef : undefined}
+              className={`scroll-mt-4 flex flex-col gap-2 px-4 py-3 transition-colors duration-500 sm:flex-row sm:items-center sm:justify-between ${
+                isNew
+                  ? 'bg-amber-50 ring-2 ring-amber-400/90 ring-inset'
+                  : ''
+              }`}
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-zinc-900">{b.name}</p>
@@ -430,8 +501,10 @@ export function Borrowers() {
                 </button>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
+        </div>
       )}
     </div>
   )

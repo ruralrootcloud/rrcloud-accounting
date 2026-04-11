@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 
@@ -45,6 +45,37 @@ function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+function amountDigitsMatch(n: number, rawQuery: string): boolean {
+  const digits = rawQuery.trim().toLowerCase().replace(/[^0-9.]/g, '')
+  if (!digits) return false
+  const amt = String(n)
+  const amtFormatted = fmt(n).replace(/,/g, '')
+  return amt.includes(digits) || amtFormatted.toLowerCase().includes(digits)
+}
+
+/** Match group header or any loan line: place, name, remark, phone, amounts. */
+function groupMatchesQuery(g: Group, raw: string): boolean {
+  const q = raw.trim().toLowerCase()
+  if (!q) return true
+  if (g.place.toLowerCase().includes(q)) return true
+  if (g.name.toLowerCase().includes(q)) return true
+  if (amountDigitsMatch(g.totalLoaned, raw) || amountDigitsMatch(g.totalRepaid, raw) || amountDigitsMatch(g.outstanding, raw)) {
+    return true
+  }
+  for (const loan of g.loans) {
+    if (loan.phone.toLowerCase().includes(q)) return true
+    if ((loan.remark ?? '').toLowerCase().includes(q)) return true
+    if (
+      amountDigitsMatch(loan.amount, raw) ||
+      amountDigitsMatch(loan.totalRepaid, raw) ||
+      amountDigitsMatch(loan.outstanding, raw)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 export function BorrowersDashboard() {
   const [groups, setGroups] = useState<Group[]>([])
   const [loading, setLoading] = useState(true)
@@ -54,6 +85,7 @@ export function BorrowersDashboard() {
   const [amount, setAmount] = useState('')
   const [remark, setRemark] = useState('')
   const [saving, setSaving] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const load = useCallback(async () => {
     setError(null)
@@ -157,9 +189,14 @@ export function BorrowersDashboard() {
     }
   }
 
-  const grandLoaned = groups.reduce((s, g) => s + g.totalLoaned, 0)
-  const grandRepaid = groups.reduce((s, g) => s + g.totalRepaid, 0)
-  const grandOut = groups.reduce((s, g) => s + g.outstanding, 0)
+  const filteredGroups = useMemo(
+    () => groups.filter((g) => groupMatchesQuery(g, searchQuery)),
+    [groups, searchQuery]
+  )
+
+  const grandLoaned = filteredGroups.reduce((s, g) => s + g.totalLoaned, 0)
+  const grandRepaid = filteredGroups.reduce((s, g) => s + g.totalRepaid, 0)
+  const grandOut = filteredGroups.reduce((s, g) => s + g.outstanding, 0)
 
   const panelTitle =
     panel?.kind === 'waterfall'
@@ -276,6 +313,9 @@ export function BorrowersDashboard() {
         <p className="text-zinc-500">Loading…</p>
       ) : (
         <>
+          {searchQuery.trim() && groups.length > 0 && (
+            <p className="text-xs text-zinc-500">Totals apply to matching groups only.</p>
+          )}
           <section className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Total lent</p>
@@ -294,10 +334,26 @@ export function BorrowersDashboard() {
           {groups.length === 0 ? (
             <p className="text-center text-sm text-zinc-500">No borrower entries yet.</p>
           ) : (
-            <section>
+            <section className="space-y-2">
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="text-zinc-600">
+                  Search by name, place, remark, phone, or amount
+                </span>
+                <input
+                  type="search"
+                  enterKeyHint="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter summary…"
+                  className="min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2"
+                />
+              </label>
+              {searchQuery.trim() && filteredGroups.length === 0 && (
+                <p className="text-sm text-zinc-500">No groups match your search.</p>
+              )}
               <h2 className="mb-2 text-sm font-medium text-zinc-800">By place and name</h2>
               <ul className="space-y-3">
-                {groups.map((g) => (
+                {filteredGroups.map((g) => (
                   <li
                     key={`${g.place}|${g.name}`}
                     className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm"

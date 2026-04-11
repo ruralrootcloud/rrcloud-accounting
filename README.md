@@ -18,7 +18,7 @@ Copy [server/.env.example](server/.env.example) to `server/.env` and set:
   Shell access with the same credentials:  
   `mongosh "mongodb://root:changeme@localhost:27017/rrcloud-accounting?authSource=admin"`
 - `JWT_SECRET` — long random string for signing tokens
-- `PORT` — optional, default `5000`
+- `PORT` — optional, default `5021`
 - `LOW_STOCK_THRESHOLD` — optional, default `5` (used by dashboard summary)
 
 ### Client
@@ -45,7 +45,7 @@ Terminal 2 — web app:
 npm run dev:client
 ```
 
-Open the URL printed by Vite (usually `http://localhost:5173`). The client proxies `/api` to `http://127.0.0.1:5000`.
+Open the URL printed by Vite (usually `http://localhost:5020`). The client proxies `/api` to `http://127.0.0.1:5021`.
 
 ## Scripts
 

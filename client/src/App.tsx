@@ -9,6 +9,7 @@ import { Transactions } from './pages/Transactions'
 import { Inventory } from './pages/Inventory'
 import { Borrowers } from './pages/Borrowers'
 import { BorrowersDashboard } from './pages/BorrowersDashboard'
+import { Repayments } from './pages/Repayments'
 import { Account } from './pages/Account'
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="transactions" element={<Transactions />} />
             <Route path="inventory" element={<Inventory />} />
+            <Route path="borrowers/repayments" element={<Repayments />} />
             <Route path="borrowers/dashboard" element={<BorrowersDashboard />} />
             <Route path="borrowers" element={<Borrowers />} />
             <Route path="account" element={<Account />} />

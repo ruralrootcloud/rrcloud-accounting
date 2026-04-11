@@ -129,11 +129,28 @@ describeIntegration('API integration (requires MongoDB)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ amount: 400, remark: 'Partial' });
     expect(repay.status).toBe(201);
+    const repaymentId = repay.body.id;
+
+    const allRepay = await request(app)
+      .get('/api/borrowers/repayments')
+      .set('Authorization', `Bearer ${token}`);
+    expect(allRepay.status).toBe(200);
+    expect(allRepay.body.repayments).toHaveLength(1);
+    expect(allRepay.body.repayments[0].place).toBe('Springfield');
+    expect(allRepay.body.repayments[0].amount).toBe(400);
+
+    const patchRepay = await request(app)
+      .patch(`/api/borrowers/${id}/repayments/${repaymentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount: 350, remark: 'Adjusted' });
+    expect(patchRepay.status).toBe(200);
+    expect(patchRepay.body.amount).toBe(350);
+    expect(patchRepay.body.remark).toBe('Adjusted');
 
     const listAfterRepay = await request(app)
       .get('/api/borrowers')
       .set('Authorization', `Bearer ${token}`);
-    expect(listAfterRepay.body.borrowers[0].outstanding).toBe(600);
+    expect(listAfterRepay.body.borrowers[0].outstanding).toBe(650);
 
     const agg = await request(app)
       .get('/api/borrowers/aggregate')

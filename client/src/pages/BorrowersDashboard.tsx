@@ -177,12 +177,20 @@ export function BorrowersDashboard() {
           <h1 className="text-xl font-semibold text-zinc-900">Borrowers summary</h1>
           <p className="text-sm text-zinc-600">Totals by place + name — repay here or on Entries</p>
         </div>
-        <Link
-          to="/borrowers"
-          className="text-sm font-medium text-sky-700 hover:text-sky-800 hover:underline"
-        >
-          Back to entries
-        </Link>
+        <div className="flex flex-col items-end gap-1 sm:flex-row sm:gap-4">
+          <Link
+            to="/borrowers/repayments"
+            className="text-sm font-medium text-amber-800 hover:text-amber-900 hover:underline"
+          >
+            All repayments
+          </Link>
+          <Link
+            to="/borrowers"
+            className="text-sm font-medium text-sky-700 hover:text-sky-800 hover:underline"
+          >
+            Back to entries
+          </Link>
+        </div>
       </header>
 
       {panel && (

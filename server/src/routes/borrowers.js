@@ -28,6 +28,16 @@ const repaymentCreateSchema = z.object({
   remark: z.string().trim().max(2000).optional().default(''),
 });
 
+const repaymentUpdateSchema = z
+  .object({
+    amount: z.coerce.number().positive(),
+    remark: z.string().trim().max(2000),
+  })
+  .partial()
+  .refine((d) => d.amount !== undefined || d.remark !== undefined, {
+    message: 'Provide amount and/or remark',
+  });
+
 /** Repay across all loan entries for a place+name, oldest loan first (FIFO by createdAt). */
 const groupRepaySchema = z.object({
   place: z.string().trim().min(1).max(500),
@@ -120,6 +130,32 @@ router.get('/aggregate', async (req, res) => {
   });
 
   res.json({ groups });
+});
+
+/** All repayment rows for the current user (newest first), with borrower place/name. */
+router.get('/repayments', async (req, res) => {
+  const items = await BorrowerRepayment.find({ userId: req.userId }).sort({ createdAt: -1 }).lean();
+  const borrowerIds = [...new Set(items.map((i) => String(i.borrowerId)))];
+  const borrowers =
+    borrowerIds.length === 0
+      ? []
+      : await Borrower.find({ _id: { $in: borrowerIds }, userId: req.userId }).select('place name').lean();
+  const bMap = new Map(borrowers.map((b) => [String(b._id), b]));
+  res.json({
+    repayments: items.map((r) => {
+      const b = bMap.get(String(r.borrowerId));
+      return {
+        id: r._id,
+        borrowerId: r.borrowerId,
+        place: b?.place ?? '',
+        name: b?.name ?? '',
+        amount: r.amount,
+        remark: r.remark ?? '',
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      };
+    }),
+  });
 });
 
 router.post('/group-repay', async (req, res) => {
@@ -242,6 +278,59 @@ router.post('/:id/repayments', async (req, res) => {
     remark: doc.remark,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
+  });
+});
+
+router.patch('/:id/repayments/:repaymentId', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.repaymentId)) {
+    return res.status(400).json({ message: 'Invalid id' });
+  }
+  const parsed = repaymentUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ message: 'Validation failed', errors: parsed.error.flatten() });
+  }
+  const borrower = await Borrower.findOne({ _id: req.params.id, userId: req.userId }).lean();
+  if (!borrower) {
+    return res.status(404).json({ message: 'Borrower not found' });
+  }
+  const existing = await BorrowerRepayment.findOne({
+    _id: req.params.repaymentId,
+    borrowerId: borrower._id,
+    userId: req.userId,
+  });
+  if (!existing) {
+    return res.status(404).json({ message: 'Repayment not found' });
+  }
+  const loan = borrower.amount ?? 0;
+  if (parsed.data.amount !== undefined) {
+    const others = await BorrowerRepayment.aggregate([
+      {
+        $match: {
+          borrowerId: borrower._id,
+          userId: new mongoose.Types.ObjectId(req.userId),
+          _id: { $ne: existing._id },
+        },
+      },
+      { $group: { _id: null, sum: { $sum: '$amount' } } },
+    ]);
+    const otherSum = others[0]?.sum ?? 0;
+    const maxAmount = loan - otherSum;
+    if (parsed.data.amount > maxAmount + 1e-9) {
+      return res.status(400).json({
+        message: 'Amount would exceed what is owed on this loan line',
+      });
+    }
+  }
+  if (parsed.data.amount !== undefined) existing.amount = parsed.data.amount;
+  if (parsed.data.remark !== undefined) existing.remark = parsed.data.remark;
+  await existing.save();
+  res.json({
+    id: existing._id,
+    borrowerId: existing.borrowerId,
+    amount: existing.amount,
+    remark: existing.remark,
+    createdAt: existing.createdAt,
+    updatedAt: existing.updatedAt,
   });
 });
 

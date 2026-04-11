@@ -1,6 +1,6 @@
 # RRCloud Accounting (MVP)
 
-Monorepo: **Express + MongoDB** API (`server/`) and **Vite + React + Tailwind** client (`client/`).
+Monorepo: **Express + MongoDB** API (`server/`), **Vite + React + Tailwind** web client (`client/`), and a separate **Expo + React Native** Android app (`mobile/`).
 
 ## Prerequisites
 
@@ -25,6 +25,30 @@ Copy [server/.env.example](server/.env.example) to `server/.env` and set:
 
 Optional: create `client/.env` with `VITE_API_URL` if the API is not proxied in dev (e.g. production build pointing at a separate API host). Leave unset to use relative `/api` URLs (works with the Vite dev proxy).
 
+### Mobile (Expo / Android)
+
+The native app does **not** use the Vite proxy. Copy [mobile/.env.example](mobile/.env.example) to `mobile/.env` and set **`EXPO_PUBLIC_API_URL`** to the full origin of the API (scheme + host + port, no path):
+
+| Where you run the app | Typical `EXPO_PUBLIC_API_URL` |
+|------------------------|--------------------------------|
+| Android emulator | `http://10.0.2.2:5021` (emulator loopback to your machine; API must listen on all interfaces or localhost) |
+| Physical Android device on same Wi‑Fi | `http://<your-computer-LAN-IP>:5021` (firewall must allow inbound on the API port) |
+
+The API default port in this repo is **5021** (see `server/src/index.js`). Start the server (`npm run dev:server`) before launching the app.
+
+**Android emulator / `adb`:** Pressing `a` in Expo needs the [Android SDK](https://developer.android.com/studio) (Android Studio is the usual install) and **`adb`** on your `PATH`. After installing, set the SDK root and platform-tools, for example in `~/.bashrc`:
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+export PATH=$PATH:$ANDROID_HOME/platform-tools
+```
+
+Use the path shown in Android Studio → **Settings → Languages & Frameworks → Android SDK** (it may be `~/Android/Sdk` or another folder). Restart the terminal, run `adb version`, then `npm run dev:mobile` and press `a` again. If you do not install the SDK, use a **physical device** with [Expo Go](https://expo.dev/go) and scan the QR code instead (no `adb` required).
+
+**Expo and `ANDROID_HOME`:** Some tools look for `~/Android/sdk` (lowercase). If your SDK is only at `~/Android/Sdk`, add a symlink: `ln -sfn "$HOME/Android/Sdk" "$HOME/Android/sdk"`. The `mobile` package runs Expo via [mobile/scripts/expo-with-android-env.sh](mobile/scripts/expo-with-android-env.sh) so `ANDROID_HOME` defaults to `$HOME/Android/Sdk` even when your IDE terminal does not load `~/.bashrc`.
+
+**“No Android connected device / no emulators”:** Create and start a **virtual device** in Android Studio (**Device Manager**), or connect a phone with **USB debugging** enabled. Expo cannot start an emulator until at least one AVD exists.
+
 ## Run locally
 
 From the repo root:
@@ -47,12 +71,21 @@ npm run dev:client
 
 Open the URL printed by Vite (usually `http://localhost:5020`). The client proxies `/api` to `http://127.0.0.1:5021`.
 
+Terminal 3 — Expo (Android; requires `mobile/.env` with `EXPO_PUBLIC_API_URL` as above):
+
+```bash
+npm run dev:mobile
+```
+
+Then press `a` in the Expo CLI to open the Android emulator, or scan the QR code with Expo Go on a device.
+
 ## Scripts
 
 | Command | Description |
 |--------|-------------|
 | `npm run dev:server` | API with `--watch` |
 | `npm run dev:client` | Vite dev server |
+| `npm run dev:mobile` | Expo dev server (`mobile/`) |
 | `npm run build -w client` | Production build of the SPA |
 | `npm test -w server` | Jest: health check + skipped integration tests by default |
 | `npm run test:integration -w server` | Full API integration tests (needs MongoDB) |

@@ -4,6 +4,7 @@ const { authMiddleware } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const transactionRoutes = require('./routes/transactions');
 const inventoryRoutes = require('./routes/inventory');
+const borrowerRoutes = require('./routes/borrowers');
 const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
@@ -18,6 +19,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/transactions', authMiddleware, transactionRoutes);
 app.use('/api/inventory', authMiddleware, inventoryRoutes);
+app.use('/api/borrowers', authMiddleware, borrowerRoutes);
 app.use('/api/dashboard', authMiddleware, dashboardRoutes);
 
 app.use((err, req, res, next) => {

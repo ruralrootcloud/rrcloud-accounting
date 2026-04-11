@@ -110,6 +110,12 @@ export function Dashboard() {
               Manage stock
             </Link>
           </div>
+          <Link
+            to="/borrowers/dashboard"
+            className="flex min-h-12 w-full items-center justify-center rounded-lg border border-sky-200 bg-sky-50 px-4 text-center text-sm font-medium text-sky-900 hover:bg-sky-100"
+          >
+            Borrowers summary (by place &amp; name)
+          </Link>
         </>
       )}
     </div>

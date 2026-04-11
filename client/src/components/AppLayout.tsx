@@ -8,7 +8,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col bg-zinc-50 text-zinc-900">
-      <main className="flex-1 overflow-y-auto px-4 pb-24 pt-4">
+      <main className="flex-1 overflow-y-auto px-4 pb-28 pt-4">
         <Outlet />
       </main>
       <nav
@@ -32,6 +32,12 @@ export function AppLayout() {
             ▤
           </span>
           Stock
+        </NavLink>
+        <NavLink to="/borrowers" className={linkClass}>
+          <span className="text-lg leading-none" aria-hidden>
+            ◇
+          </span>
+          Borrow
         </NavLink>
         <NavLink to="/account" className={linkClass}>
           <span className="text-lg leading-none" aria-hidden>

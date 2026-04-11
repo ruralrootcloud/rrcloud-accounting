@@ -94,4 +94,85 @@ describeIntegration('API integration (requires MongoDB)', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(list2.body.items).toHaveLength(0);
   });
+
+  it('creates, lists, updates, and deletes a borrower', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      name: 'B',
+      email: `br${Date.now()}@t.com`,
+      password: 'password1',
+    });
+    const token = reg.body.token;
+
+    const create = await request(app)
+      .post('/api/borrowers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        place: 'Springfield',
+        name: 'Jane Doe',
+        phone: '555-0100',
+        amount: 1000,
+        remark: 'Test loan',
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.id;
+
+    const list = await request(app)
+      .get('/api/borrowers')
+      .set('Authorization', `Bearer ${token}`);
+    expect(list.status).toBe(200);
+    expect(list.body.borrowers).toHaveLength(1);
+    expect(list.body.borrowers[0].place).toBe('Springfield');
+    expect(list.body.borrowers[0].outstanding).toBe(1000);
+
+    const repay = await request(app)
+      .post(`/api/borrowers/${id}/repayments`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount: 400, remark: 'Partial' });
+    expect(repay.status).toBe(201);
+
+    const listAfterRepay = await request(app)
+      .get('/api/borrowers')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listAfterRepay.body.borrowers[0].outstanding).toBe(600);
+
+    const agg = await request(app)
+      .get('/api/borrowers/aggregate')
+      .set('Authorization', `Bearer ${token}`);
+    expect(agg.status).toBe(200);
+    expect(agg.body.groups).toHaveLength(1);
+    expect(agg.body.groups[0].totalLoaned).toBe(1000);
+    expect(agg.body.groups[0].outstanding).toBe(600);
+    expect(Array.isArray(agg.body.groups[0].loans)).toBe(true);
+    expect(agg.body.groups[0].loans).toHaveLength(1);
+
+    const wf = await request(app)
+      .post('/api/borrowers/group-repay')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        place: 'Springfield',
+        name: 'Jane Doe',
+        amount: 500,
+        remark: 'FIFO test',
+      });
+    expect(wf.status).toBe(201);
+    expect(wf.body.applied.length).toBeGreaterThan(0);
+    expect(wf.body.remainingCash).toBe(0);
+
+    const update = await request(app)
+      .put(`/api/borrowers/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ phone: '555-0200' });
+    expect(update.status).toBe(200);
+    expect(update.body.phone).toBe('555-0200');
+
+    const del = await request(app)
+      .delete(`/api/borrowers/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(del.status).toBe(204);
+
+    const list2 = await request(app)
+      .get('/api/borrowers')
+      .set('Authorization', `Bearer ${token}`);
+    expect(list2.body.borrowers).toHaveLength(0);
+  });
 });

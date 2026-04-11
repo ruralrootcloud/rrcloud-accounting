@@ -7,6 +7,8 @@ const { connectDb } = require('./db');
 const User = require('./models/User');
 const Transaction = require('./models/Transaction');
 const InventoryItem = require('./models/InventoryItem');
+const Borrower = require('./models/Borrower');
+const BorrowerRepayment = require('./models/BorrowerRepayment');
 
 const DEMO_EMAIL = 'demo@rrcloud.local';
 const DEMO_PASSWORD = 'demo123456';
@@ -103,6 +105,37 @@ async function seed() {
     console.log('Inserted sample inventory items');
   } else {
     console.log('Inventory already present for demo user, skipping');
+  }
+
+  const borrowerCount = await Borrower.countDocuments({ userId: user._id });
+  if (borrowerCount === 0) {
+    const [b1, b2] = await Borrower.insertMany([
+      {
+        place: 'North Ward',
+        name: 'A. Kumar',
+        phone: '98765 43210',
+        amount: 25000,
+        remark: 'Short-term',
+        userId: user._id,
+      },
+      {
+        place: 'Market Road',
+        name: 'S. Patel',
+        phone: '91234 56789',
+        amount: 15000,
+        remark: 'Shop stock',
+        userId: user._id,
+      },
+    ]);
+    await BorrowerRepayment.create({
+      borrowerId: b1._id,
+      userId: user._id,
+      amount: 5000,
+      remark: 'First installment',
+    });
+    console.log('Inserted sample borrowers and a repayment');
+  } else {
+    console.log('Borrowers already present for demo user, skipping');
   }
 
   console.log('Seed finished.');
